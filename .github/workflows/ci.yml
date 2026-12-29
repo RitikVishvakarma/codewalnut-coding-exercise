@@ -10,6 +10,16 @@ jobs:
   backend:
     name: Backend (Spring Boot + MongoDB)
     runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -21,6 +31,9 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Run unit, MongoDB integration, explain & benchmark tests
+        env:
+          MONGODB_URI: mongodb://localhost:27017/catalog_test
+          SPRING_AUTOCONFIGURE_EXCLUDE: de.flapdoodle.embed.mongo.spring.autoconfigure.EmbeddedMongoAutoConfiguration
         run: mvn -B test
 
   frontend:
