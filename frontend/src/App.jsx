@@ -9,7 +9,16 @@ const CATEGORIES = [
 ];
 
 const PAGE_SIZE = 20;
+const MAX_PAGE = 1000;
 const DEBOUNCE_MS = 300;
+
+const EMPTY_RESULTS = {
+  items: [],
+  page: 0,
+  size: PAGE_SIZE,
+  total: 0,
+  totalPages: 0,
+};
 
 const usdFormatter = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -26,13 +35,7 @@ export default function App() {
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(0);
 
-  const [results, setResults] = useState({
-    items: [],
-    page: 0,
-    size: PAGE_SIZE,
-    total: 0,
-    totalPages: 0,
-  });
+  const [results, setResults] = useState(EMPTY_RESULTS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -40,8 +43,12 @@ export default function App() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(queryInput);
-      setPage(0);
+      setDebouncedQuery((prev) => {
+        if (prev !== queryInput) {
+          setPage(0);
+        }
+        return queryInput;
+      });
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [queryInput]);
@@ -52,6 +59,7 @@ export default function App() {
 
     setLoading(true);
     setError('');
+    setResults((prev) => ({ ...prev, items: [] }));
 
     searchProducts(
       { q: debouncedQuery, category, page, size: PAGE_SIZE },
@@ -68,6 +76,7 @@ export default function App() {
         if (err.name === 'AbortError' || requestIdRef.current !== currentRequestId) {
           return;
         }
+        setResults(EMPTY_RESULTS);
         setError(err.message || 'Unable to load products.');
         setLoading(false);
       });
@@ -80,8 +89,12 @@ export default function App() {
     setPage(0);
   };
 
+  const effectiveMaxPage =
+    results.totalPages > 0 ? Math.min(results.totalPages - 1, MAX_PAGE) : 0;
   const hasPrevious = results.page > 0;
-  const hasNext = results.totalPages > 0 && results.page + 1 < results.totalPages;
+  const hasNext = results.totalPages > 0 && results.page < effectiveMaxPage;
+  const isAtApiPageCap =
+    results.totalPages - 1 > MAX_PAGE && results.page >= MAX_PAGE;
 
   return (
     <main className="container py-4 searchhub-container">
@@ -145,9 +158,11 @@ export default function App() {
           <span className="fw-semibold" aria-live="polite">
             {loading
               ? 'Searching catalog...'
-              : `${results.total.toLocaleString()} matching ${
-                  results.total === 1 ? 'product' : 'products'
-                }`}
+              : error
+                ? 'Search failed'
+                : `${results.total.toLocaleString()} matching ${
+                    results.total === 1 ? 'product' : 'products'
+                  }`}
           </span>
           {loading && (
             <div
@@ -171,7 +186,13 @@ export default function App() {
               </tr>
             </thead>
             <tbody>
-              {!loading && results.items.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="text-center text-muted py-4">
+                    Loading products...
+                  </td>
+                </tr>
+              ) : results.items.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="text-center text-muted py-4">
                     No active products match your search.
@@ -202,6 +223,8 @@ export default function App() {
             {results.totalPages > 0
               ? `Page ${results.page + 1} of ${results.totalPages}`
               : 'Page 0 of 0'}
+            {isAtApiPageCap &&
+              ' (Max browsable page reached — refine search to narrow results)'}
           </span>
 
           <div className="btn-group" role="group" aria-label="Pagination">
@@ -217,7 +240,7 @@ export default function App() {
               type="button"
               className="btn btn-outline-primary btn-sm"
               disabled={loading || !hasNext}
-              onClick={() => setPage((prev) => prev + 1)}
+              onClick={() => setPage((prev) => Math.min(MAX_PAGE, prev + 1))}
             >
               Next
             </button>

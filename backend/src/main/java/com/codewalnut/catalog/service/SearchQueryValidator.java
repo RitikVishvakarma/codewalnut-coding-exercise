@@ -76,16 +76,23 @@ public class SearchQueryValidator {
         }
     }
 
-    public String toLikePrefixPattern(String normalizedPrefix) {
-        StringBuilder escaped = new StringBuilder(normalizedPrefix.length() + 4);
+    /**
+     * Escapes all PCRE regex metacharacters so user input is matched as a literal
+     * anchored prefix against {@code nameKey} while remaining index-friendly.
+     */
+    public String toAnchoredLiteralRegex(String normalizedPrefix) {
+        if (normalizedPrefix == null || normalizedPrefix.isEmpty()) {
+            return "";
+        }
+        StringBuilder escaped = new StringBuilder(normalizedPrefix.length() + 8);
+        escaped.append('^');
         for (int i = 0; i < normalizedPrefix.length(); i++) {
             char c = normalizedPrefix.charAt(i);
-            if (c == '\\' || c == '%' || c == '_') {
+            if ("\\^$.|?*+()[]{}".indexOf(c) >= 0) {
                 escaped.append('\\');
             }
             escaped.append(c);
         }
-        escaped.append('%');
         return escaped.toString();
     }
 }

@@ -28,9 +28,11 @@ class SearchQueryValidatorTest {
     }
 
     @Test
-    void escapesLikeWildcardsAndBackslashes() {
-        assertThat(validator.toLikePrefixPattern("100%_a\\b")).isEqualTo("100\\%\\_a\\\\b%");
-        assertThat(validator.toLikePrefixPattern("a+b")).isEqualTo("a+b%");
+    void escapesRegexMetacharactersForAnchoredLiteralPrefix() {
+        assertThat(validator.toAnchoredLiteralRegex("")).isEmpty();
+        assertThat(validator.toAnchoredLiteralRegex("a+b")).isEqualTo("^a\\+b");
+        assertThat(validator.toAnchoredLiteralRegex(".*")).isEqualTo("^\\.\\*");
+        assertThat(validator.toAnchoredLiteralRegex("100%_a\\E[1]")).isEqualTo("^100%_a\\\\E\\[1\\]");
     }
 
     @Test
